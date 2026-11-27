@@ -1,0 +1,7 @@
+data/raw/
+data/processed*/*.npz
+data/processed*/*.tif
+__pycache__/
+.ipynb_checkpoints/
+.netrc
+.env

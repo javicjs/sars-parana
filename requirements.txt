@@ -1,0 +1,16 @@
+numpy
+scipy
+scikit-image
+h5py
+rasterio
+pandas
+pillow
+earthaccess
+asf_search
+fsspec
+aiohttp
+streamlit>=1.40
+plotly
+folium
+streamlit-folium
+shapely
