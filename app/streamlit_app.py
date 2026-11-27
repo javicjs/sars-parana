@@ -85,6 +85,53 @@ seccion = st.radio("Sección", SECCIONES, horizontal=True, label_visibility="col
 st.divider()
 
 
+@st.cache_data(show_spinner=False)
+def _jpg_b64(png: str, ancho: int = 900) -> tuple:
+    """PNG sobre fondo gris claro, reducido, en JPEG base64. Devuelve (b64, ancho, alto)."""
+    import base64
+    import io
+
+    from PIL import Image
+    im = Image.open(png).convert("RGBA")
+    fondo = Image.new("RGBA", im.size, (235, 235, 235, 255))
+    fondo.alpha_composite(im)
+    rgb = fondo.convert("RGB")
+    alto = round(rgb.height * ancho / rgb.width)
+    rgb = rgb.resize((ancho, alto), Image.LANCZOS)
+    buf = io.BytesIO()
+    rgb.save(buf, "JPEG", quality=85)
+    return base64.b64encode(buf.getvalue()).decode(), ancho, alto
+
+
+def comparador(png_izq: str, png_der: str, rot_izq: str, rot_der: str):
+    import streamlit.components.v1 as components
+    bi, w, h = _jpg_b64(png_izq)
+    bd, _, _ = _jpg_b64(png_der)
+    html = f"""
+<div style="font-family:sans-serif;display:flex;justify-content:center">
+<div id="w" style="position:relative;width:min(100%,{round(620*w/h)}px);aspect-ratio:{w}/{h};
+     overflow:hidden;border-radius:6px;user-select:none">
+  <img src="data:image/jpeg;base64,{bd}" style="position:absolute;inset:0;width:100%;height:100%">
+  <div id="l" style="position:absolute;inset:0;clip-path:inset(0 50% 0 0)">
+    <img src="data:image/jpeg;base64,{bi}" style="position:absolute;inset:0;width:100%;height:100%">
+  </div>
+  <div id="b" style="position:absolute;top:0;bottom:0;left:50%;width:3px;background:#fff;
+       box-shadow:0 0 4px #000"></div>
+  <span style="position:absolute;top:8px;left:8px;background:#000a;color:#fff;padding:2px 8px;
+        border-radius:4px;font-size:13px">{rot_izq}</span>
+  <span style="position:absolute;top:8px;right:8px;background:#000a;color:#fff;padding:2px 8px;
+        border-radius:4px;font-size:13px">{rot_der}</span>
+  <input id="r" type="range" min="0" max="100" value="50"
+     style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0">
+</div></div>
+<script>
+const r=document.getElementById('r'),l=document.getElementById('l'),b=document.getElementById('b');
+function u(){{l.style.clipPath='inset(0 '+(100-r.value)+'% 0 0)';b.style.left=r.value+'%';}}
+r.addEventListener('input',u);u();
+</script>"""
+    components.html(html, height=640 + 10)
+
+
 def mapa_base():
     m = folium.Map(location=[(lat0 + lat1) / 2, (lon0 + lon1) / 2], zoom_start=11,
                    tiles=None, control_scale=True)
@@ -142,14 +189,11 @@ if seccion == SECCIONES[1]:
     antes = a.selectbox("Antes", fechas, index=0)
     despues = b.selectbox("Después", fechas, index=len(fechas) - 1)
     capa_ab = CAPAS[c.selectbox("Capa ", list(CAPAS), index=1)]
-    m = mapa_base()
-    izq = overlay(antes, capa_ab, 0.9, f"Antes {antes}")
-    der = overlay(despues, capa_ab, 0.9, f"Después {despues}")
-    izq.add_to(m)
-    der.add_to(m)
-    SideBySideLayers(layer_left=izq, layer_right=der).add_to(m)
-    st_folium(m, height=560, use_container_width=True, returned_objects=[],
-              key=f"ab_{antes}_{despues}_{capa_ab}")
+    pi, pd_ = PNG / f"{antes}_{capa_ab}.png", PNG / f"{despues}_{capa_ab}.png"
+    if pi.exists() and pd_.exists():
+        comparador(str(pi), str(pd_), f"Antes {antes}", f"Después {despues}")
+    else:
+        st.warning("Falta la imagen de alguna de las dos fechas.")
     st.caption("Arrastrá la barra del centro. Izquierda = antes, derecha = después.")
     leyenda(capa_ab)
 
