@@ -77,9 +77,12 @@ c3.metric("Vegetación inundada", f"{ultima['Vegetación inundada']:.0f} km²",
           help="Agua debajo de la vegetación: el óptico no la ve, el radar banda L sí.")
 c4.metric("Pasadas analizadas", len(fechas), f"cada ~12 días desde {fechas[0]}")
 
-tab_mapa, tab_ab, tab_serie, tab_causas, tab_val, tab_como = st.tabs(
-    ["Mapa en el tiempo", "Antes / después", "Evolución", "Por qué crece",
-     "Validación óptica", "Cómo funciona"])
+# Secciones: solo se dibuja la activa (los mapas folium dentro de st.tabs
+# se renderizan colapsados cuando la pestaña no es la primera).
+SECCIONES = ["Mapa en el tiempo", "Antes / después", "Evolución", "Por qué crece",
+             "Validación óptica", "Cómo funciona"]
+seccion = st.radio("Sección", SECCIONES, horizontal=True, label_visibility="collapsed")
+st.divider()
 
 
 def mapa_base():
@@ -113,7 +116,7 @@ def leyenda(capa):
 
 
 # ---------------------------------------------------------------- tab mapa
-with tab_mapa:
+if seccion == SECCIONES[0]:
     a, b = st.columns([3, 1])
     with b:
         capa_nom = st.radio("Capa", list(CAPAS), index=0)
@@ -134,7 +137,7 @@ with tab_mapa:
         st.warning(f"Fecha dudosa: {fila['nota']}")
 
 # ---------------------------------------------------------------- antes / después
-with tab_ab:
+if seccion == SECCIONES[1]:
     a, b, c = st.columns(3)
     antes = a.selectbox("Antes", fechas, index=0)
     despues = b.selectbox("Después", fechas, index=len(fechas) - 1)
@@ -151,7 +154,7 @@ with tab_ab:
     leyenda(capa_ab)
 
 # ---------------------------------------------------------------- serie
-with tab_serie:
+if seccion == SECCIONES[2]:
     fig = go.Figure()
     for k, (nombre, hexc) in CLASES.items():
         if k in (0, 1):
@@ -200,7 +203,7 @@ with tab_serie:
                    "(P05023). Pequeños saltos de calibración son posibles.")
 
 # ---------------------------------------------------------------- causas
-with tab_causas:
+if seccion == SECCIONES[3]:
     st.subheader("¿Por qué crece tanto el agua en las islas?")
     st.markdown(
         """
@@ -278,7 +281,7 @@ datos son libres. Lo que esto abre para el Paraná:
         )
 
 # ---------------------------------------------------------------- validación óptica
-with tab_val:
+if seccion == SECCIONES[4]:
     st.subheader("Validación con Sentinel-2 (óptico)")
     st.markdown(
         "Dos imágenes de color verdadero con pocas nubes, junto al radar de la pasada NISAR "
@@ -335,7 +338,7 @@ with tab_val:
                "AWS). Nubosidad: porcentaje por tile completo, no del recorte.")
 
 # ---------------------------------------------------------------- cómo funciona
-with tab_como:
+if seccion == SECCIONES[5]:
     st.markdown(
         """
 **1. Qué mide NISAR.** Es un radar de apertura sintética (SAR) de NASA e ISRO. Emite pulsos de
